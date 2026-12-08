@@ -6,6 +6,14 @@
 [![Patreon](https://img.shields.io/badge/Patreon-support-f96854?logo=patreon)](https://patreon.com/iamteedoh)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/iamteedoh)
 
+> [!IMPORTANT]
+> **Contribution & Maintenance Policy:** This project is solo-maintained on a best-effort basis.
+> - **Bug fixes only:** Pull requests are only accepted for bugs that have a **confirmed** GitHub Issue first.
+> - **Feature requests:** Share ideas in [GitHub Discussions (Ideas)](https://github.com/iamteedoh/nvidiaInstaller/discussions/categories/ideas) — unsolicited feature PRs will be closed without review.
+> - **Want custom features?** Forking under the GPLv3 license is welcomed and encouraged (forks are self-supported).
+>
+> Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request.
+
 A beautiful terminal user interface for installing NVIDIA proprietary drivers on Linux systems.
 
 ## Features
@@ -393,9 +401,11 @@ sudo update-initramfs -u
 
 ## Contributing
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for the
-issue workflow, validation commands, and PR process. Bug reports should
-include the output of `lspci -nn | grep -i nvidia`.
+Bug-fix pull requests are accepted for confirmed issues — see
+[CONTRIBUTING.md](CONTRIBUTING.md) for the contribution policy, validation
+commands, and PR requirements. Feature ideas belong in
+[GitHub Discussions (Ideas)](https://github.com/iamteedoh/nvidiaInstaller/discussions/categories/ideas).
+Bug reports should include the output of `lspci -nn | grep -i nvidia`.
 
 ## Security
 

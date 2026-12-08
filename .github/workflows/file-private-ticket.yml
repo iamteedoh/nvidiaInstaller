@@ -1,0 +1,331 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Owner-only: files a GitHub Issue (or promoted Discussion) in the maintainer's private tracker.
+# Never prints private ticket keys or internal URLs to public GitHub comments or Actions logs.
+---
+name: File private ticket
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number
+        required: true
+        type: number
+      type:
+        description: Ticket type (auto follows the issue's bug / feature / enhancement labels)
+        type: choice
+        default: auto
+        options: [auto, Bug, Feature, Task]
+      priority:
+        description: Priority
+        type: choice
+        default: Medium
+        options: [Medium, Low, High, Urgent]
+  issues:
+    types: [labeled]
+  discussion:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  promote-discussion:
+    name: Promote accepted discussion
+    if: >-
+      github.event_name == 'discussion' &&
+      github.actor == github.repository_owner &&
+      github.event.label.name == 'accepted'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      discussions: write
+    steps:
+      - name: Promote accepted discussion to tracked issue
+        id: promote
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const discussion = context.payload.discussion;
+            const discussionNumber = discussion.number;
+            const discussionUrl = discussion.html_url;
+            const discussionTitle = discussion.title || `Feature from Discussion #${discussionNumber}`;
+            const discussionBody = discussion.body || '';
+
+            const discData = await github.graphql(
+              `query($owner: String!, $repo: String!, $number: Int!) {
+                repository(owner: $owner, name: $repo) {
+                  discussion(number: $number) {
+                    id
+                    labels(first: 25) {
+                      nodes { name }
+                    }
+                  }
+                  label(name: "tracked") { id }
+                }
+              }`,
+              { owner, repo, number: discussionNumber }
+            );
+
+            const repoNode = discData.repository;
+            const discNode = repoNode.discussion;
+            const existingDiscLabels = (discNode.labels.nodes || []).map((l) => l.name.toLowerCase());
+            if (existingDiscLabels.includes('tracked')) {
+              core.info(`Discussion #${discussionNumber} is already labeled tracked; skipping promotion.`);
+              core.setOutput('issue_number', '');
+              return;
+            }
+
+            // Dedup: check whether an issue already references this exact Discussion URL.
+            const searchRes = await github.rest.search.issuesAndPullRequests({
+              q: `repo:${owner}/${repo} is:issue "${discussionUrl}"`,
+              per_page: 5,
+            });
+            const existingIssue = (searchRes.data.items || []).find(
+              (item) => !item.pull_request && (item.body || '').includes(discussionUrl)
+            );
+
+            let issueNumber;
+            if (existingIssue) {
+              issueNumber = existingIssue.number;
+              core.info(`Discussion #${discussionNumber} already linked to issue #${issueNumber}.`);
+            } else {
+              const created = await github.rest.issues.create({
+                owner,
+                repo,
+                title: discussionTitle,
+                body: `Promoted from Discussion #${discussionNumber} (${discussionUrl}).\n\n---\n\n${discussionBody}`,
+                labels: ['feature', 'accepted'],
+              });
+              issueNumber = created.data.number;
+              core.info(`Created issue #${issueNumber} from Discussion #${discussionNumber}.`);
+
+              await github.graphql(
+                `mutation($discussionId: ID!, $body: String!) {
+                  addDiscussionComment(input: {discussionId: $discussionId, body: $body}) {
+                    comment { id }
+                  }
+                }`,
+                {
+                  discussionId: discNode.id,
+                  body: `Accepted! Tracking implementation in #${issueNumber}.`,
+                }
+              );
+            }
+
+            if (repoNode.label && repoNode.label.id) {
+              try {
+                await github.graphql(
+                  `mutation($labelableId: ID!, $labelIds: [ID!]!) {
+                    addLabelsToLabelable(input: {labelableId: $labelableId, labelIds: $labelIds}) {
+                      clientMutationId
+                    }
+                  }`,
+                  {
+                    labelableId: discNode.id,
+                    labelIds: [repoNode.label.id],
+                  }
+                );
+              } catch (err) {
+                core.warning(`Could not add tracked label to Discussion #${discussionNumber}: ${err.message}`);
+              }
+            }
+
+            core.setOutput('issue_number', String(issueNumber));
+
+      - name: File private ticket for promoted issue
+        if: steps.promote.outputs.issue_number != ''
+        env:
+          INTAKE_URL: ${{ secrets.TICKET_INTAKE_URL }}
+          INTAKE_SECRET: ${{ secrets.TICKET_INTAKE_SECRET }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ steps.promote.outputs.issue_number }}
+          TICKET_TYPE: Feature
+          PRIORITY: Medium
+        run: |
+          python3 - <<'PY'
+          import hashlib, hmac, json, os, sys, time, uuid, urllib.error, urllib.request
+
+          env = os.environ
+          if not env.get("INTAKE_URL") or not env.get("INTAKE_SECRET"):
+              sys.exit("::error::TICKET_INTAKE_URL / TICKET_INTAKE_SECRET are not set in this repo's Actions secrets.")
+
+          issue_num = int(float(env["ISSUE"]))
+          body = json.dumps(
+              {
+                  "repo": env["REPO"],
+                  "issue": issue_num,
+                  "type": env["TICKET_TYPE"],
+                  "priority": env["PRIORITY"],
+                  "ts": int(time.time()),
+                  "nonce": uuid.uuid4().hex,
+              },
+              separators=(",", ":"),
+          ).encode()
+          sig = hmac.new(env["INTAKE_SECRET"].encode(), body, hashlib.sha256).hexdigest()
+          req = urllib.request.Request(
+              env["INTAKE_URL"],
+              data=body,
+              method="POST",
+              headers={
+                  "Content-Type": "application/json",
+                  # Cloudflare blocks Python's default urllib User-Agent (403)
+                  "User-Agent": "teedohlabs-ticket-button/1.0 (+github-actions)",
+                  "X-Intake-Signature": "sha256=" + sig,
+              },
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=60) as resp:
+                  result = json.load(resp)
+          except urllib.error.HTTPError as err:
+              try:
+                  detail = json.load(err).get("error", "")
+              except ValueError:
+                  detail = ""
+              sys.exit(f"::error::The tracker refused the request ({err.code}). {detail}")
+          except (urllib.error.URLError, TimeoutError) as err:
+              sys.exit(
+                  f"::error::No answer from the tracker ({err}). Run this again later: if the ticket was "
+                  "created, the rerun returns its key instead of creating a second one."
+              )
+
+          # Add neutral 'tracked' label publicly; never print private ticket keys or internal URLs.
+          try:
+              label_req = urllib.request.Request(
+                  f"https://api.github.com/repos/{env['REPO']}/issues/{issue_num}/labels",
+                  data=json.dumps({"labels": ["tracked"]}).encode(),
+                  method="POST",
+                  headers={
+                      "Authorization": f"Bearer {env['GH_TOKEN']}",
+                      "Accept": "application/vnd.github+json",
+                      "Content-Type": "application/json",
+                      "User-Agent": "teedohlabs-ticket-button/1.0 (+github-actions)",
+                  },
+              )
+              urllib.request.urlopen(label_req, timeout=30).read()
+          except Exception as err:
+              print(f"::warning::Could not apply tracked label to #{issue_num}: {err}")
+
+          line = f"{env['REPO']}#{issue_num}: " + ("filed" if result.get("created") else "already filed earlier")
+          print(line)
+          with open(env["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(line + "\n")
+          PY
+
+  file-issue:
+    name: File private ticket
+    if: >-
+      github.actor == github.repository_owner && (
+        github.event_name == 'workflow_dispatch' ||
+        (
+          github.event_name == 'issues' &&
+          (github.event.label.name == 'confirmed' || github.event.label.name == 'accepted') &&
+          !contains(github.event.issue.labels.*.name, 'tracked')
+        )
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Send the issue to the private tracker
+        env:
+          INTAKE_URL: ${{ secrets.TICKET_INTAKE_URL }}
+          INTAKE_SECRET: ${{ secrets.TICKET_INTAKE_SECRET }}
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          DISPATCH_ISSUE: ${{ inputs.issue }}
+          DISPATCH_TYPE: ${{ inputs.type }}
+          DISPATCH_PRIORITY: ${{ inputs.priority }}
+          EVENT_ISSUE: ${{ github.event.issue.number }}
+          EVENT_LABELS_JSON: ${{ toJson(github.event.issue.labels.*.name) }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, hmac, json, os, sys, time, uuid, urllib.error, urllib.request
+
+          env = os.environ
+          if not env.get("INTAKE_URL") or not env.get("INTAKE_SECRET"):
+              sys.exit("::error::TICKET_INTAKE_URL / TICKET_INTAKE_SECRET are not set in this repo's Actions secrets.")
+
+          if env["EVENT_NAME"] == "workflow_dispatch":
+              issue_num = int(float(env["DISPATCH_ISSUE"]))
+              ticket_type = env.get("DISPATCH_TYPE") or "auto"
+              priority = env.get("DISPATCH_PRIORITY") or "Medium"
+          else:
+              issue_num = int(float(env["EVENT_ISSUE"]))
+              ticket_type = "auto"
+              labels = {str(lbl).lower() for lbl in json.loads(env.get("EVENT_LABELS_JSON") or "[]")}
+              if "priority:urgent" in labels:
+                  priority = "Urgent"
+              elif "priority:high" in labels:
+                  priority = "High"
+              elif "priority:low" in labels:
+                  priority = "Low"
+              else:
+                  priority = "Medium"
+
+          body = json.dumps(
+              {
+                  "repo": env["REPO"],
+                  "issue": issue_num,
+                  "type": ticket_type,
+                  "priority": priority,
+                  "ts": int(time.time()),
+                  "nonce": uuid.uuid4().hex,
+              },
+              separators=(",", ":"),
+          ).encode()
+          sig = hmac.new(env["INTAKE_SECRET"].encode(), body, hashlib.sha256).hexdigest()
+          req = urllib.request.Request(
+              env["INTAKE_URL"],
+              data=body,
+              method="POST",
+              headers={
+                  "Content-Type": "application/json",
+                  # Cloudflare blocks Python's default urllib User-Agent (403)
+                  "User-Agent": "teedohlabs-ticket-button/1.0 (+github-actions)",
+                  "X-Intake-Signature": "sha256=" + sig,
+              },
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=60) as resp:
+                  result = json.load(resp)
+          except urllib.error.HTTPError as err:
+              try:
+                  detail = json.load(err).get("error", "")
+              except ValueError:
+                  detail = ""
+              sys.exit(f"::error::The tracker refused the request ({err.code}). {detail}")
+          except (urllib.error.URLError, TimeoutError) as err:
+              sys.exit(
+                  f"::error::No answer from the tracker ({err}). Run this again later: if the ticket was "
+                  "created, the rerun returns its key instead of creating a second one."
+              )
+
+          # Apply neutral 'tracked' label publicly; never print private ticket keys or internal URLs.
+          try:
+              label_req = urllib.request.Request(
+                  f"https://api.github.com/repos/{env['REPO']}/issues/{issue_num}/labels",
+                  data=json.dumps({"labels": ["tracked"]}).encode(),
+                  method="POST",
+                  headers={
+                      "Authorization": f"Bearer {env['GH_TOKEN']}",
+                      "Accept": "application/vnd.github+json",
+                      "Content-Type": "application/json",
+                      "User-Agent": "teedohlabs-ticket-button/1.0 (+github-actions)",
+                  },
+              )
+              urllib.request.urlopen(label_req, timeout=30).read()
+          except Exception as err:
+              print(f"::warning::Could not apply tracked label to #{issue_num}: {err}")
+
+          # Run logs are public on public repos, so the private ticket key is never printed.
+          line = f"{env['REPO']}#{issue_num}: " + ("filed" if result.get("created") else "already filed earlier")
+          print(line)
+          with open(env["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(line + "\n")
+          PY

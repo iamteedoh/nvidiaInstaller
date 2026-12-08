@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+tone_instructions: >
+  Short and concrete. Focus on real bugs, security vulnerabilities, data loss, race conditions,
+  migration safety, and API contract mismatches. Skip style preferences and low-impact nitpicks.
+reviews:
+  profile: "chill"
+  request_changes_workflow: false
+  high_level_summary: true
+  collapse_walkthrough: true
+  poem: false
+  sequence_diagrams: false
+  suggested_labels: false
+  suggested_reviewers: false
+  auto_review:
+    enabled: true
+    auto_incremental_review: false
+    drafts: false
+    base_branches:
+      - main
+    ignore_title_keywords:
+      - "wip"
+      - "skip review"
+  path_filters:
+    - "!**/node_modules/**"
+    - "!**/.next/**"
+    - "!**/.venv/**"
+    - "!**/dist/**"
+    - "!**/build/**"
+    - "!**/*.lock"
+    - "!**/package-lock.json"
+  path_instructions:
+    - path: "**/*"
+      instructions: >
+        Focus on security vulnerabilities (auth bypass, injection, secrets, path traversal,
+        unsafe subprocess execution), data loss, race conditions, and real functional bugs.
+chat:
+  auto_reply: true

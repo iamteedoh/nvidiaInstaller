@@ -1,87 +1,68 @@
 name: Bug report
-description: Report something that doesn't work (driver not loading, wrong driver chosen, install failure, TUI glitch).
+description: "Report a reproducible bug in nvidiaInstaller"
 title: "[Bug]: "
-labels: ["type:bug", "status:to-do"]
+labels: ["bug", "needs-triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to file a bug. The more detail you give about your **GPU** and **distro**, the faster this gets fixed — driver selection is GPU-architecture-specific.
-        Do not paste tokens, passwords, or private host details.
+        Thanks for reporting a bug!
+        - **Looking for a new feature or enhancement?** Please use [GitHub Discussions (Ideas)](https://github.com/iamteedoh/nvidiaInstaller/discussions/categories/ideas) instead.
+        - **Planning to submit a PR?** Wait for the maintainer to add the `confirmed` label before writing code — unsolicited PRs are closed automatically.
+        - **Never paste** secrets, tokens, passwords, SSH keys, kubeconfigs, or private host details.
+
+  - type: input
+    id: version
+    attributes:
+      label: "nvidiaInstaller version"
+      description: Provide a release tag or commit SHA.
+      placeholder: v0.1.0 or 0123456
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include relevant OS, runtime/language version, and platform details (redact private info).
+      placeholder: "e.g. Arch Linux / macOS 15, Python 3.12"
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened vs. expected behavior
+      description: Clearly describe what you observed and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal steps to reproduce
+      placeholder: |
+        1. Run ...
+        2. Observe ...
+        3. Expected ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant redacted output or logs
+      description: Remove all secrets, tokens, and private infrastructure details before pasting.
+      render: shell
+
   - type: checkboxes
     id: preflight
     attributes:
-      label: Pre-flight
+      label: Pre-flight checklist
       options:
-        - label: I searched existing issues and this isn't a duplicate.
+        - label: I searched existing Issues and Discussions to confirm this is not a duplicate.
           required: true
-        - label: I'm running the latest version from the `main` branch.
-          required: false
-  - type: dropdown
-    id: distro
-    attributes:
-      label: Distribution
-      options:
-        - Fedora
-        - RHEL / Rocky / Alma / CentOS
-        - Ubuntu
-        - Other Debian-based (Mint, Pop!_OS, …)
-        - Other
-    validations:
-      required: true
-  - type: input
-    id: distro_version
-    attributes:
-      label: Distribution version
-      description: e.g. Fedora 44, Ubuntu 24.04
-    validations:
-      required: true
-  - type: textarea
-    id: gpu
-    attributes:
-      label: GPU (paste `lspci -nn | grep -i nvidia`)
-      description: This shows the chip codename + PCI ID the installer keys off (e.g. `GP107GL [Quadro P1000] [10de:1cbb]`).
-      render: shell
-    validations:
-      required: true
-  - type: dropdown
-    id: stream
-    attributes:
-      label: Which driver stream did the installer choose (if it got that far)?
-      options:
-        - "current (akmod-nvidia)"
-        - "580xx legacy (Maxwell/Pascal/Volta)"
-        - "470xx legacy (Kepler)"
-        - "It failed before choosing / I don't know"
-    validations:
-      required: false
-  - type: dropdown
-    id: secureboot
-    attributes:
-      label: Secure Boot
-      options: ["Disabled", "Enabled", "Not sure"]
-    validations:
-      required: false
-  - type: textarea
-    id: expected
-    attributes:
-      label: What did you expect to happen?
-    validations:
-      required: true
-  - type: textarea
-    id: actual
-    attributes:
-      label: What actually happened?
-      description: Include the exact error and any relevant `journalctl -b` / `nvidia-smi` output.
-      render: shell
-    validations:
-      required: true
-  - type: textarea
-    id: steps
-    attributes:
-      label: Steps to reproduce
-      placeholder: |
-        1. Ran `sudo ./nvidia-installer.sh`
-        2. …
-    validations:
-      required: false
+        - label: This is a reproducible bug report, not a feature request or usage question.
+          required: true
+        - label: I removed all secrets, tokens, credentials, and private details from this report.
+          required: true

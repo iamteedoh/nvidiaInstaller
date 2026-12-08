@@ -1,29 +1,33 @@
-<!-- Thanks for contributing to nvidiaInstaller! -->
+> **Policy:** External pull requests are only accepted for **confirmed** bug
+> reports (an open GitHub Issue labeled `confirmed` or `accepted`). Unsolicited
+> feature PRs or PRs without a linked confirmed issue are closed automatically
+> without review. Please read [CONTRIBUTING.md](https://github.com/iamteedoh/nvidiaInstaller/blob/main/CONTRIBUTING.md) first.
 
-## What does this PR do?
+## Linked Issue
 
-<!-- Briefly describe the change and why it is needed. -->
+<!-- Required for external contributors: link the open confirmed/accepted issue, e.g. Fixes #123 -->
+Fixes #
 
-## Related issue
+## Summary of Fix
 
-<!-- Link the public issue this addresses, for example: Closes #123. -->
+<!-- Briefly explain what was broken and how this change fixes it. Keep the diff minimal and focused. -->
 
-## GPU / driver-stream impact
+## Local Verification
 
-<!-- If this touches detection or package selection, which architectures/streams are affected?
-     e.g. "adds 580xx for Maxwell/Pascal/Volta; current/470xx paths unchanged". -->
+<!-- List the exact validation commands and manual checks you ran locally and their observed results. -->
 
-## Validation
+## AI Assistance Disclosure
 
-<!-- List the commands and manual checks you ran. For detection logic, list the
-     GPUs/codenames you checked and the resulting stream. -->
+<!-- Required: check ONE box below. You are 100% responsible for every line submitted. -->
+- [ ] No AI tools were used to write or generate this pull request.
+- [ ] AI tools assisted with this pull request — I personally reviewed, understand, and locally verified every line changed.
 
 ## Checklist
 
-- [ ] `git ls-files '*.sh' | xargs shellcheck --severity=error` passes
-- [ ] `git ls-files '*.sh' | xargs -n1 bash -n` passes
-- [ ] gitleaks reports no secrets in Git history
-- [ ] Scripts and programs include a GPL-3.0-or-later SPDX header
-- [ ] No secrets, tokens, credentials, or machine-specific paths are committed
-- [ ] Documentation is updated for user-visible or operational changes
-- [ ] The PR title follows Conventional Commits
+- [ ] This PR fixes a single open issue labeled `confirmed` or `accepted` (not an unsolicited feature)
+- [ ] The repository's full local validation suite passes (see `CONTRIBUTING.md`)
+- [ ] `gitleaks` reports no secrets in Git history
+- [ ] Newly added source files include `SPDX-License-Identifier: GPL-3.0-or-later` within the first 8 lines
+- [ ] No secrets, tokens, credentials, or private infrastructure details are committed
+- [ ] The PR title follows [Conventional Commits](https://www.conventionalcommits.org/) (e.g. `fix: ...`)
+- [ ] I agree that my contributions are licensed under the project's GNU General Public License v3.0 (inbound = outbound)

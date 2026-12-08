@@ -1,0 +1,213 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+## Author: Tito Valentin
+## Name of Program: OSS Pull Request Policy Gate
+## Date Created: 2026-12-08
+## Description: Enforces the solo-maintainer confirmed-issue-first PR policy safely on pull_request_target without checking out or executing fork code.
+---
+name: PR policy gate
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, labeled]
+
+permissions:
+  pull-requests: write
+  issues: read
+
+concurrency:
+  group: pr-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  policy-gate:
+    name: PR policy gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Enforce confirmed-issue-first and AI disclosure policy
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            if (!pr) {
+              core.info('No pull_request payload present; skipping.');
+              return;
+            }
+
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const pullNumber = pr.number;
+            const author = (pr.user && pr.user.login) ? pr.user.login : '';
+            const authorAssociation = pr.author_association || '';
+            const prLabels = new Set((pr.labels || []).map((l) => (l.name || '').toLowerCase()));
+
+            const trustedBots = new Set([
+              'release-please[bot]',
+              'dependabot[bot]',
+              'renovate[bot]',
+              'github-actions[bot]',
+            ]);
+
+            if (
+              author.toLowerCase() === owner.toLowerCase() ||
+              authorAssociation === 'OWNER' ||
+              trustedBots.has(author.toLowerCase()) ||
+              prLabels.has('policy-exempt')
+            ) {
+              core.info(`PR #${pullNumber} by ${author} (${authorAssociation}) is exempt from external PR policy.`);
+              return;
+            }
+
+            const body = pr.body || '';
+            // Strip HTML comments so template placeholder examples (e.g. "Fixes #123") are ignored.
+            const visibleBody = body.replace(/<!--[\s\S]*?-->/g, '');
+            const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const repoSlug = `${escapeRegExp(owner)}/${escapeRegExp(repo)}`;
+            const linkRegex = new RegExp(
+              `\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s*:?\\s*(?:#|${repoSlug}#|https?:\\/\\/github\\.com\\/${repoSlug}\\/issues\\/)(\\d+)\\b`,
+              'gi'
+            );
+
+            const candidateNumbers = new Set();
+            for (const match of visibleBody.matchAll(linkRegex)) {
+              const num = Number(match[1]);
+              if (Number.isInteger(num) && num > 0) {
+                candidateNumbers.add(num);
+              }
+            }
+
+            const qualifyingLabels = new Set(['confirmed', 'accepted']);
+            let qualifyingIssue = null;
+            const rejectedReasons = [];
+
+            for (const issueNumber of candidateNumbers) {
+              try {
+                const { data: issue } = await github.rest.issues.get({
+                  owner,
+                  repo,
+                  issue_number: issueNumber,
+                });
+                if (issue.pull_request) {
+                  rejectedReasons.push(`#${issueNumber} is a pull request, not an issue`);
+                  continue;
+                }
+                if (issue.state !== 'open') {
+                  rejectedReasons.push(`#${issueNumber} is ${issue.state}`);
+                  continue;
+                }
+                const labels = (issue.labels || []).map((l) =>
+                  (typeof l === 'string' ? l : l.name || '').toLowerCase()
+                );
+                if (labels.some((name) => qualifyingLabels.has(name))) {
+                  qualifyingIssue = issueNumber;
+                  break;
+                }
+                rejectedReasons.push(`#${issueNumber} does not have the confirmed or accepted label`);
+              } catch (err) {
+                if (err && (err.status === 404 || err.status === 410)) {
+                  rejectedReasons.push(`#${issueNumber} could not be found in ${owner}/${repo}`);
+                } else {
+                  throw err;
+                }
+              }
+            }
+
+            const existingComments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: pullNumber,
+              per_page: 100,
+            });
+
+            const hasCommentMarker = (marker) =>
+              existingComments.some((c) => typeof c.body === 'string' && c.body.includes(marker));
+
+            if (!qualifyingIssue) {
+              const unsolicitedMarker = '<!-- oss-pr-policy:unsolicited -->';
+
+              if (!prLabels.has('unsolicited-pr')) {
+                try {
+                  await github.rest.issues.addLabels({
+                    owner,
+                    repo,
+                    issue_number: pullNumber,
+                    labels: ['unsolicited-pr'],
+                  });
+                } catch (err) {
+                  core.warning(`Could not add unsolicited-pr label: ${err.message}`);
+                }
+              }
+
+              if (pr.state === 'open') {
+                if (!hasCommentMarker(unsolicitedMarker)) {
+                  const detailLine = rejectedReasons.length > 0
+                    ? `\n**Checked references:** ${rejectedReasons.join('; ')}.\n`
+                    : '';
+                  const commentBody = [
+                    unsolicitedMarker,
+                    `Thanks for your interest in **${repo}**!`,
+                    '',
+                    'This repository is solo-maintained and only accepts external pull requests that fix an **open** bug report labeled `confirmed` or `accepted` (linked in the PR description with a closing keyword such as `Fixes #123`).',
+                    detailLine.trim(),
+                    '- **Found a bug?** Please open a [Bug Report](https://github.com/' + owner + '/' + repo + '/issues/new?template=bug_report.yml) first and wait for maintainer confirmation.',
+                    '- **Proposing a feature?** Please share your idea in [GitHub Discussions (Ideas)](https://github.com/' + owner + '/' + repo + '/discussions/categories/ideas).',
+                    '- **Want custom changes?** Forking under the GNU GPLv3 license is welcomed and encouraged (forks are self-supported).',
+                    '',
+                    `Closing this PR automatically per [CONTRIBUTING.md](https://github.com/${owner}/${repo}/blob/main/CONTRIBUTING.md). Once a related issue is labeled \`confirmed\` or \`accepted\`, feel free to open a focused PR referencing it.`,
+                  ].filter((line, idx, arr) => !(line === '' && arr[idx - 1] === '')).join('\n');
+
+                  await github.rest.issues.createComment({
+                    owner,
+                    repo,
+                    issue_number: pullNumber,
+                    body: commentBody,
+                  });
+                }
+
+                await github.rest.pulls.update({
+                  owner,
+                  repo,
+                  pull_number: pullNumber,
+                  state: 'closed',
+                });
+                core.info(`Closed unsolicited external PR #${pullNumber}.`);
+              } else {
+                core.info(`PR #${pullNumber} is already closed; skipped duplicate action.`);
+              }
+              return;
+            }
+
+            core.info(`PR #${pullNumber} links qualifying open issue #${qualifyingIssue}.`);
+
+            if (prLabels.has('unsolicited-pr')) {
+              try {
+                await github.rest.issues.removeLabel({
+                  owner,
+                  repo,
+                  issue_number: pullNumber,
+                  name: 'unsolicited-pr',
+                });
+              } catch (err) {
+                core.warning(`Could not remove unsolicited-pr label: ${err.message}`);
+              }
+            }
+
+            // Verify mandatory AI Assistance Disclosure checkbox without auto-closing.
+            const aiChecked = /-\s*\[[xX]\]\s*(?:No AI tools|AI tools assisted)/i.test(visibleBody);
+            if (!aiChecked && pr.state === 'open') {
+              const aiMarker = '<!-- oss-pr-policy:ai-disclosure -->';
+              if (!hasCommentMarker(aiMarker)) {
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: pullNumber,
+                  body: [
+                    aiMarker,
+                    `Thanks for linking confirmed issue #${qualifyingIssue}!`,
+                    '',
+                    'Before this PR can be reviewed, please check one of the **AI Assistance Disclosure** boxes in the PR description (see [CONTRIBUTING.md](https://github.com/' + owner + '/' + repo + '/blob/main/CONTRIBUTING.md#ai-assisted-contributions)).',
+                  ].join('\n'),
+                });
+              }
+              core.info(`Posted AI disclosure reminder on PR #${pullNumber}.`);
+            }

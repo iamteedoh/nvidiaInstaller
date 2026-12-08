@@ -63,7 +63,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Require community health and licensing files
+      - name: Require community health, contribution policy, and licensing files
         shell: bash
         run: |
           fail=0
@@ -81,9 +81,16 @@ jobs:
           require SECURITY.md
           require CHANGELOG.md
           require .github/FUNDING.yml
+          require .github/CODEOWNERS
           require .github/pull_request_template.md
           require .github/ISSUE_TEMPLATE/bug_report.yml
-          require .github/ISSUE_TEMPLATE/feature_request.yml
+          require .github/ISSUE_TEMPLATE/config.yml
+          require .github/workflows/pr-policy.yml
+
+          if [ -e .github/ISSUE_TEMPLATE/feature_request.yml ]; then
+            echo "::error::.github/ISSUE_TEMPLATE/feature_request.yml must not exist (feature requests go to GitHub Discussions)"
+            fail=1
+          fi
 
           if ! grep -q "GNU GENERAL PUBLIC LICENSE" LICENSE \
             || ! grep -q "Version 3" LICENSE; then
@@ -97,6 +104,39 @@ jobs:
             fail=1
           fi
 
+          if ! grep -qE '^\s*blank_issues_enabled:\s*false\b' .github/ISSUE_TEMPLATE/config.yml \
+            || ! grep -q '/discussions' .github/ISSUE_TEMPLATE/config.yml; then
+            echo "::error::.github/ISSUE_TEMPLATE/config.yml must set blank_issues_enabled: false and link to Discussions"
+            fail=1
+          fi
+
+          if ! grep -q '\[!IMPORTANT\]' README.md \
+            || ! grep -q 'CONTRIBUTING\.md' README.md; then
+            echo "::error::README.md is missing the top [!IMPORTANT] contribution policy banner linking CONTRIBUTING.md"
+            fail=1
+          fi
+
+          for link in "github.com/sponsors/iamteedoh" "patreon.com/iamteedoh" "buymeacoffee.com/iamteedoh"; do
+            if ! grep -q "$link" README.md; then
+              echo "::error::README.md is missing donation badge/link: $link"
+              fail=1
+            fi
+          done
+
+          if ! grep -qi 'discussions' CONTRIBUTING.md \
+            || ! grep -qi 'gpl' CONTRIBUTING.md \
+            || ! grep -qi 'ai' CONTRIBUTING.md; then
+            echo "::error::CONTRIBUTING.md is missing required policy sections (Discussions, GPL license, AI disclosure)"
+            fail=1
+          fi
+
+          if [ -f greptile.json ]; then
+            if ! python3 -c 'import json,sys; d=json.load(open("greptile.json")); sys.exit(0 if d.get("autoReview")==[] and d.get("triggerOnUpdates") is False else 1)'; then
+              echo "::error::greptile.json must keep autoReview=[] and triggerOnUpdates=false on public OSS repos"
+              fail=1
+            fi
+          fi
+
           while IFS= read -r file; do
             if ! head -n 8 "$file" | grep -q 'SPDX-License-Identifier: GPL-3.0-or-later'; then
               echo "::error file=${file}::missing GPL-3.0-or-later SPDX header"
@@ -105,4 +145,4 @@ jobs:
           done < <(git ls-files '*.sh')
 
           [ "$fail" -eq 0 ] || exit 1
-          echo "All required OSS community and licensing checks passed."
+          echo "All required OSS community, policy, and licensing checks passed."

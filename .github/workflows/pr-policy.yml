@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-or-later
 ## Author: Tito Valentin
 ## Name of Program: OSS Pull Request Policy Gate
 ## Date Created: 2026-12-08
@@ -151,7 +151,7 @@ jobs:
                     detailLine.trim(),
                     '- **Found a bug?** Please open a [Bug Report](https://github.com/' + owner + '/' + repo + '/issues/new?template=bug_report.yml) first and wait for maintainer confirmation.',
                     '- **Proposing a feature?** Please share your idea in [GitHub Discussions (Ideas)](https://github.com/' + owner + '/' + repo + '/discussions/categories/ideas).',
-                    '- **Want custom changes?** Forking under the GNU GPLv3 license is welcomed and encouraged (forks are self-supported).',
+                    '- **Want custom changes?** Forking under the GNU AGPLv3 license is welcomed and encouraged (forks are self-supported).',
                     '',
                     `Closing this PR automatically per [CONTRIBUTING.md](https://github.com/${owner}/${repo}/blob/main/CONTRIBUTING.md). Once a related issue is labeled \`confirmed\` or \`accepted\`, feel free to open a focused PR referencing it.`,
                   ].filter((line, idx, arr) => !(line === '' && arr[idx - 1] === '')).join('\n');

@@ -27,7 +27,7 @@ Fixes #
 - [ ] This PR fixes a single open issue labeled `confirmed` or `accepted` (not an unsolicited feature)
 - [ ] The repository's full local validation suite passes (see `CONTRIBUTING.md`)
 - [ ] `gitleaks` reports no secrets in Git history
-- [ ] Newly added source files include `SPDX-License-Identifier: GPL-3.0-or-later` within the first 8 lines
+- [ ] Newly added source files include `SPDX-License-Identifier: AGPL-3.0-or-later` within the first 8 lines
 - [ ] No secrets, tokens, credentials, or private infrastructure details are committed
 - [ ] The PR title follows [Conventional Commits](https://www.conventionalcommits.org/) (e.g. `fix: ...`)
-- [ ] I agree that my contributions are licensed under the project's GNU General Public License v3.0 (inbound = outbound)
+- [ ] I agree that my contributions are licensed under the project's GNU Affero General Public License v3.0 (inbound = outbound)

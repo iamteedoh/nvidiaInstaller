@@ -92,9 +92,9 @@ jobs:
             fail=1
           fi
 
-          if ! grep -q "GNU GENERAL PUBLIC LICENSE" LICENSE \
+          if ! grep -q "GNU AFFERO GENERAL PUBLIC LICENSE" LICENSE \
             || ! grep -q "Version 3" LICENSE; then
-            echo "::error::LICENSE is not GNU GPL v3"
+            echo "::error::LICENSE is not GNU AGPL v3"
             fail=1
           fi
 
@@ -124,9 +124,9 @@ jobs:
           done
 
           if ! grep -qi 'discussions' CONTRIBUTING.md \
-            || ! grep -qi 'gpl' CONTRIBUTING.md \
+            || ! grep -qi 'agpl' CONTRIBUTING.md \
             || ! grep -qi 'ai' CONTRIBUTING.md; then
-            echo "::error::CONTRIBUTING.md is missing required policy sections (Discussions, GPL license, AI disclosure)"
+            echo "::error::CONTRIBUTING.md is missing required policy sections (Discussions, AGPL license, AI disclosure)"
             fail=1
           fi
 
@@ -138,8 +138,8 @@ jobs:
           fi
 
           while IFS= read -r file; do
-            if ! head -n 8 "$file" | grep -q 'SPDX-License-Identifier: GPL-3.0-or-later'; then
-              echo "::error file=${file}::missing GPL-3.0-or-later SPDX header"
+            if ! head -n 8 "$file" | grep -q 'SPDX-License-Identifier: AGPL-3.0-or-later'; then
+              echo "::error file=${file}::missing AGPL-3.0-or-later SPDX header"
               fail=1
             fi
           done < <(git ls-files '*.sh')

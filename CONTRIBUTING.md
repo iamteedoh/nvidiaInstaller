@@ -40,13 +40,13 @@ Do not open GitHub Issues or pull requests for feature requests.
 
 ## Forking is welcomed and encouraged
 
-This project is free software under the [GNU General Public License v3.0](LICENSE).
+This project is free software under the [GNU Affero General Public License v3.0](LICENSE).
 If you need a feature that is out of scope here, **please fork the repository
 and customize it for your workflow**.
 
 - **No support for forks:** Bugs, questions, or build issues from modified forks
   cannot be supported in this repository.
-- **Distinguish your fork:** In line with GPLv3 §7(b)/(c) and good open-source
+- **Distinguish your fork:** In line with AGPLv3 §7(b)/(c) and good open-source
   etiquette, rename or clearly distinguish modified forks so users do not
   confuse them with official releases or report fork bugs upstream.
 
@@ -129,7 +129,7 @@ This is a single Bash script (`nvidia-installer.sh`). Match the existing style:
    becomes the squash commit subject and drives `release-please`.
 6. Complete every section of `.github/pull_request_template.md`, including
    `Fixes #<issue>` and the AI Assistance Disclosure.
-7. Include `SPDX-License-Identifier: GPL-3.0-or-later` within the first 8 lines
+7. Include `SPDX-License-Identifier: AGPL-3.0-or-later` within the first 8 lines
    of any newly added source file.
 8. Wait for CI checks to pass (external fork CI runs require maintainer
    approval).
@@ -144,5 +144,5 @@ Follow [SECURITY.md](SECURITY.md) to report vulnerabilities privately.
 By submitting a pull request, patch, or other contribution to this repository,
 you confirm that you have the right to contribute the work and agree that your
 contributions are licensed under the project's
-[GNU General Public License v3.0](LICENSE) (inbound = outbound, no CLA
+[GNU Affero General Public License v3.0](LICENSE) (inbound = outbound, no CLA
 required).

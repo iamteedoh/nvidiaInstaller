@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Owner-only: files a GitHub Issue (or promoted Discussion) in the maintainer's private tracker.
 # Never prints private ticket keys or internal URLs to public GitHub comments or Actions logs.
 ---

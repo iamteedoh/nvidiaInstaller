@@ -13,7 +13,8 @@ reviews:
   suggested_labels: false
   suggested_reviewers: false
   auto_review:
-    enabled: true
+    # CodeRabbit is paused on all projects until further notice (2026-12-19).
+    enabled: false
     auto_incremental_review: false
     drafts: false
     base_branches:
